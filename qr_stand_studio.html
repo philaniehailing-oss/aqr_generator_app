@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Stand Studio</title>
+  <!-- qrcode-generator CDN (with offline SVG fallback in JS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <style>
+    /* ============================================================
+       DESIGN TOKENS (SOLID, UTILITARIAN, ZERO GRADIENTS)
+       ============================================================ */
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F7F6F4;
+      --border: #E5E3DF;
+      --text: #141413;
+      --muted: #5A5854;
+      --accent: #C2185B;
+      --accent-hover: #9C1248;
+      --accent-text: #FFFFFF;
+      --ok: #15803D;
+      --ok-bg: #F0FDF4;
+      --warn: #B45309;
+      --warn-bg: #FFFBEB;
+      --err: #B91C1C;
+      --err-bg: #FEF2F2;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    html.dark {
+      --bg: #111110;
+      --surface: #1A1A19;
+      --border: #2C2C2A;
+      --text: #F5F5F4;
+      --muted: #A1A19E;
+      --accent: #E11D6D;
+      --accent-hover: #C2185B;
+      --accent-text: #FFFFFF;
+      --ok: #4ADE80;
+      --ok-bg: #052E16;
+      --warn: #FBBF24;
+      --warn-bg: #291802;
+      --err: #F87171;
+      --err-bg: #2B0B0B;
+    }
+
+    /* ============================================================
+       RESET & BASE TYPOGRAPHY
+       ============================================================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-family: var(--font-sans);
+      font-size: 16px;
+      background-color: var(--bg);
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+
+    @media (min-width: 768px) {
+      body {
+        padding-bottom: 48px;
+      }
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Accessibility focus */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ============================================================
+       LAYOUT SHELL (OPEN SURFACE, 1PX HAIRLINE DIVIDERS)
+       ============================================================ */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 16px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      background-color: var(--text);
+      color: var(--bg);
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+    }
+
+    .screen {
+      display: block;
+    }
+
+    .screen[hidden] {
+      display: none !important;
+    }
+
+    .page-header {
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 768px) {
+      .page-header {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+
+    .page-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .page-desc {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .section-block {
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-block:last-child {
+      border-bottom: none;
+    }
+
+    .section-heading {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* ============================================================
+       NAVIGATION & GLASS WATER TAB INDICATOR
+       ============================================================ */
+    .desktop-nav {
+      display: none;
+      position: relative;
+      align-items: center;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      gap: 2px;
+    }
+
+    @media (min-width: 768px) {
+      .desktop-nav {
+        display: flex;
+      }
+    }
+
+    .mobile-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background-color: var(--bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 6px 8px;
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+    }
+
+    @media (min-width: 768px) {
+      .mobile-nav {
+        display: none;
+      }
+    }
+
+    .nav-btn {
+      position: relative;
+      z-index: 2;
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: color 0.2s ease;
+    }
+
+    .mobile-nav .nav-btn {
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+
+    .nav-btn:hover {
+      color: var(--text);
+    }
+
+    .nav-btn[aria-selected="true"] {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Translucent gliding glass water indicator */
+    .tab-glass-indicator {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border-radius: 6px;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+      background-color: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(20, 20, 19, 0.1);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition:
+        left 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.2s ease;
+    }
+
+    html.dark .tab-glass-indicator {
+      background-color: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Subtle diagonal sheen sweep */
+    .tab-glass-indicator::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        115deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.65) 48%,
+        transparent 76%
+      );
+      transform: translateX(-130%);
+      pointer-events: none;
+    }
+
+    html.dark .tab-glass-indicator::before {
+      background: linear-gradient(
+        115deg,
+        transparent 20%,
+        rgba(255, 255, 255, 0.24) 48%,
+        transparent 76%
+      );
+    }
+
+    .tab-glass-indicator.is-sheening::before {
+      animation: sheenSweep 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes sheenSweep {
+      0% { transform: translateX(-130%); }
+      100% { transform: translateX(130%); }
+    }
+
+    /* Radial water ripple */
+    .glass-ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      background-color: rgba(194, 24, 91, 0.14);
+      pointer-events: none;
+      animation: rippleOut 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    html.dark .glass-ripple {
+      background-color: rgba(225, 29, 109, 0.25);
+    }
+
+    @keyframes rippleOut {
+      to {
+        transform: translate(-50%, -50%) scale(2.8);
+        opacity: 0;
+      }
+    }
+
+    /* ============================================================
+       BUTTONS (44PX+ TOUCH TARGETS)
+       ============================================================ */
+    .btn {
+      appearance: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover {
+      background-color: var(--surface);
+      border-color: var(--muted);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--err);
+      border-color: var(--border);
+    }
+
+    .btn-danger:hover {
+      background-color: var(--err-bg);
+      border-color: var(--err);
+    }
+
+    .btn-icon {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    #themeToggle::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
+      transform: translateX(-130%);
+      pointer-events: none;
+    }
+
+    html.dark #themeToggle::before {
+      background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.22) 50%, transparent 80%);
+    }
+
+    #themeToggle.is-sheening::before {
+      animation: sheenSweep 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ============================================================
+       FORM CONTROLS (44PX+, FLAT, CLEAR VALIDATION)
+       ============================================================ */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .field-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .input,
+    .select,
+    .textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    .textarea {
+      min-height: 92px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .input:focus,
+    .select:focus,
+    .textarea:focus {
+      outline: none;
+      border-color: var(--text);
+    }
+
+    .input.is-invalid {
+      border-color: var(--err);
+    }
+
+    .field-error {
+      font-size: 12px;
+      color: var(--err);
+      font-weight: 500;
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: 1fr 110px 44px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .color-picker {
+      width: 44px;
+      height: 44px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--bg);
+      cursor: pointer;
+    }
+
+    /* ============================================================
+       BANNERS & INLINE FEEDBACK
+       ============================================================ */
+    .status-line {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+    }
+
+    .status-line.ok {
+      border-color: var(--ok);
+      background-color: var(--ok-bg);
+      color: var(--ok);
+    }
+
+    .status-line.warn {
+      border-color: var(--warn);
+      background-color: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    .status-line.err {
+      border-color: var(--err);
+      background-color: var(--err-bg);
+      color: var(--err);
+    }
+
+    /* Action bar at bottom of Inputs */
+    .form-footer {
+      padding: 24px 0 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .form-footer {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+    }
+
+    /* ============================================================
+       PREVIEW STAGE (ONLY QR FRAME HAS A BOUNDARY)
+       ============================================================ */
+    .preview-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      padding-top: 24px;
+    }
+
+    @media (min-width: 900px) {
+      .preview-layout {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        align-items: start;
+        gap: 48px;
+      }
+    }
+
+    .stand-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .stand-frame {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .glare-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      background: linear-gradient(
+        130deg,
+        rgba(255, 255, 255, 0) 20%,
+        rgba(255, 255, 255, 0.42) 42%,
+        rgba(255, 255, 255, 0.06) 52%,
+        rgba(255, 255, 255, 0.24) 68%,
+        rgba(255, 255, 255, 0) 85%
+      );
+    }
+
+    .quiet-zone-frame {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      background-color: #FFFFFF;
+      padding: 18px;
+      border-radius: 4px;
+      border: 1px dashed #A1A19E;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 16px 0;
+    }
+
+    .quiet-zone-frame.no-guide {
+      border-color: transparent;
+    }
+
+    .qr-svg-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-center-logo {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .qr-center-logo-inner {
+      width: 18%;
+      height: 18%;
+      background-color: #FFFFFF;
+      border: 1px solid #E5E3DF;
+      border-radius: 4px;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .qr-center-logo-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Geometry-matched skeleton shimmer overlay */
+    .qr-skeleton {
+      position: absolute;
+      inset: 0;
+      background-color: var(--surface);
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      overflow: hidden;
+    }
+
+    .qr-skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(161, 161, 158, 0.16) 50%, transparent 100%);
+      transform: translateX(-100%);
+      animation: skeletonSlide 1.1s linear infinite;
+    }
+
+    @keyframes skeletonSlide {
+      100% { transform: translateX(100%); }
+    }
+
+    .stand-meta {
+      width: 100%;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #141413;
+    }
+
+    .utm-box {
+      width: 100%;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .utm-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .utm-value {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    /* QA Audit rows */
+    .qa-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .qa-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    .qa-row:last-child {
+      border-bottom: none;
+    }
+
+    .qa-label {
+      color: var(--text);
+    }
+
+    .qa-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .qa-ok { color: var(--ok); }
+    .qa-warn { color: var(--warn); }
+    .qa-err { color: var(--err); }
+
+    /* Switch / Toggle rows */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 44px;
+      gap: 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .toggle-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* ============================================================
+       HISTORY & SAVED PRESETS (OPEN LIST + HAIRLINE DIVIDERS)
+       ============================================================ */
+    .preset-row {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (min-width: 640px) {
+      .preset-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .preset-info {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .color-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      margin-top: 5px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .preset-name {
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .active-dot {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .preset-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    th {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 10px 12px 10px 0;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 12px 12px 0;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .empty-state {
+      padding: 32px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* ============================================================
+       MODAL & TOAST
+       ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background-color: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none !important;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .checklist-ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    .checklist-ul li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 70;
+      background-color: var(--text);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (min-width: 768px) {
+      .toast {
+        bottom: 24px;
+      }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       HEADER & DESKTOP GLASS NAVIGATION
+       ============================================================ -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2" stroke-linecap="square" />
+          </svg>
+        </div>
+        <span class="brand-title">QR Stand Studio</span>
+      </div>
+
+      <nav id="desktopNav" class="desktop-nav" role="tablist" aria-label="Main navigation">
+        <div id="desktopGlassIndicator" class="tab-glass-indicator" aria-hidden="true"></div>
+        <button type="button" role="tab" data-tab="inputs" aria-selected="true" class="nav-btn">Inputs</button>
+        <button type="button" role="tab" data-tab="preview" aria-selected="false" class="nav-btn">Preview</button>
+        <button type="button" role="tab" data-tab="history" aria-selected="false" class="nav-btn">History</button>
+      </nav>
+
+      <button id="themeToggle" type="button" class="btn btn-icon" aria-label="Toggle light or dark theme">
+        <svg id="iconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" hidden>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke-linecap="round" />
+        </svg>
+        <svg id="iconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       MAIN CONTENT
+       ============================================================ -->
+  <main class="container">
+
+    <!-- ──────────────────────────────────────────────────────────
+         SCREEN 1: INPUTS (DEFAULT OPENING SCREEN)
+         ────────────────────────────────────────────────────────── -->
+    <section id="screen-inputs" class="screen" aria-labelledby="inputs-title">
+      <div class="page-header">
+        <div>
+          <h1 id="inputs-title" class="page-title">Salon Inputs</h1>
+          <p class="page-desc">22-field print spec and importer. Each generation creates a unique UTM code.</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnLoadStudio4" type="button" class="btn">Load Studio4 Honeydew</button>
+          <button id="btnClearForm" type="button" class="btn">Clear</button>
+        </div>
+      </div>
+
+      <!-- Importer Section -->
+      <div class="section-block">
+        <div class="section-heading">
+          <span>Table Paste / CSV Importer</span>
+          <span class="section-sub">TSV or CSV (supports quoted commas)</span>
+        </div>
+        <div class="field">
+          <label for="pasteTableInput">Paste 3-column table rows or upload a CSV file</label>
+          <textarea
+            id="pasteTableInput"
+            class="textarea"
+            placeholder="Business &amp; Branding Details&#9;3&#9;[BUSINESS NAME]: Studio4 Honeydew&#10;Website Hero, Location &amp; Pricing&#9;12&#9;[STREET ADDRESS, SUBURB]: &quot;10 Deysel Rd, Honeydew, Roodepoort&quot;"
+          ></textarea>
+        </div>
+        <div class="btn-group" style="margin-top: 12px;">
+          <button id="btnParseTable" type="button" class="btn btn-primary">Parse &amp; Fill Fields</button>
+          <label class="btn" style="cursor: pointer;">
+            Upload CSV
+            <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" class="sr-only" />
+          </label>
+          <button id="btnDownloadCsvTemplate" type="button" class="btn">Download Blank CSV Template</button>
+        </div>
+        <div id="importStatus" class="status-line" hidden role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Export Business Profile (22 fields) -->
+      <div class="section-block">
+        <div class="section-heading">
+          <span>Export Salon Business Profile</span>
+          <span class="section-sub">All 22 input fields</span>
+        </div>
+        <div class="btn-group">
+          <button id="btnExportProfileCsv" type="button" class="btn">Export CSV</button>
+          <button id="btnExportProfileJson" type="button" class="btn">Export JSON</button>
+          <button id="btnCopyProfileTsv" type="button" class="btn">Copy TSV</button>
+        </div>
+      </div>
+
+      <!-- Destination URL & Placement Medium -->
+      <div class="section-block">
+        <div class="section-heading">
+          <span>Destination &amp; Placement</span>
+          <span class="section-sub">UTM tracking parameters</span>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="baseUrlInput">Destination Base URL</label>
+            <input id="baseUrlInput" type="url" class="input mono" placeholder="https://studio4honeydew.co.za" />
+            <span id="baseUrlError" class="field-error" hidden></span>
+          </div>
+          <div class="field">
+            <label for="utmMediumSelect">Placement Medium (utm_medium)</label>
+            <select id="utmMediumSelect" class="select">
+              <option value="countertop">countertop</option>
+              <option value="mirror">mirror</option>
+              <option value="reception">reception</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic 22-Field Form Sections (4 groups separated by 1px hairline) -->
+      <div id="formSectionsContainer"></div>
+
+      <!-- Footer Primary Actions -->
+      <div class="form-footer">
+        <button id="btnSavePreset" type="button" class="btn">Save / Update Preset</button>
+        <button id="btnGenerateQr" type="button" class="btn btn-primary">Mint Unique UTM &amp; Generate QR</button>
+      </div>
+    </section>
+
+    <!-- ──────────────────────────────────────────────────────────
+         SCREEN 2: PREVIEW & QA AUDIT
+         ────────────────────────────────────────────────────────── -->
+    <section id="screen-preview" class="screen" hidden aria-labelledby="preview-title">
+      <div class="page-header">
+        <div>
+          <h1 id="preview-title" class="page-title">Preview &amp; QA</h1>
+          <p class="page-desc" id="previewSubtitle">Error correction level H. Center logo capped at 18%.</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnMintAnother" type="button" class="btn">Mint New UTM</button>
+        </div>
+      </div>
+
+      <div id="previewEmptyState" class="empty-state" hidden>
+        <p>No QR code generated yet. Complete the Inputs form and mint a unique UTM code to inspect the print preview.</p>
+        <button type="button" class="btn btn-primary" data-goto="inputs">Go to Inputs</button>
+      </div>
+
+      <div id="previewContent" class="preview-layout">
+        <!-- Left: Physical Quiet-Zone Frame -->
+        <div class="stand-stage">
+          <div id="standFrame" class="stand-frame" style="background-color: #FFFFFF; color: #141413;">
+            <div id="glareLayer" class="glare-layer" hidden></div>
+
+            <div id="previewFlyerHeadline" style="font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px;">
+              LOVE YOUR NEW LOOK?
+            </div>
+            <div id="previewBusinessName" style="font-size: 13px; color: #5A5854;">
+              Studio4 Honeydew
+            </div>
+
+            <div id="quietZoneFrame" class="quiet-zone-frame">
+              <div id="qrSkeleton" class="qr-skeleton" hidden>Generating QR...</div>
+              <div id="qrSvgWrap" class="qr-svg-wrap" aria-label="Generated QR code"></div>
+              <div id="qrCenterLogo" class="qr-center-logo" hidden>
+                <div class="qr-center-logo-inner">
+                  <img id="qrCenterLogoImg" src="" alt="Center logo" />
+                </div>
+              </div>
+            </div>
+
+            <div class="stand-meta">
+              <span id="previewPhone" class="mono">072 330 5162</span>
+              <span id="previewLocalBanner" style="font-weight: 600;">Get Directions to Deysel Rd</span>
+            </div>
+          </div>
+
+          <div class="utm-box">
+            <div class="utm-header">
+              <span>Active Unique UTM URL</span>
+              <button id="btnCopyUtmUrl" type="button" class="btn" style="min-height: 36px; padding: 0 12px; font-size: 12px;">Copy URL</button>
+            </div>
+            <div id="activeUtmUrlText" class="utm-value">—</div>
+          </div>
+
+          <div class="btn-group" style="width: 100%;">
+            <button id="btnExportSvg" type="button" class="btn" style="flex: 1;">Export SVG</button>
+            <button id="btnExportPng" type="button" class="btn btn-primary" style="flex: 1;">Export PNG (1200×1200)</button>
+          </div>
+        </div>
+
+        <!-- Right: QA Audit & Display Controls -->
+        <div>
+          <div class="section-block" style="padding-top: 0;">
+            <div class="section-heading">
+              <span>QA Audit</span>
+              <span class="section-sub">Print safety checks</span>
+            </div>
+            <div id="qaList" class="qa-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-heading">
+              <span>Preview Controls</span>
+            </div>
+            <label class="toggle-row">
+              <span>Show quiet-zone guide</span>
+              <input id="toggleQuietZone" type="checkbox" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Simulate acrylic glare</span>
+              <input id="toggleGlare" type="checkbox" />
+            </label>
+          </div>
+
+          <div class="section-block" style="border-bottom: none;">
+            <div class="section-heading">
+              <span>Center Logo (Optional)</span>
+              <span class="section-sub">Max 18% area</span>
+            </div>
+            <div class="btn-group">
+              <label class="btn" style="cursor: pointer;">
+                Upload Logo Image
+                <input id="logoFileInput" type="file" accept="image/*" class="sr-only" />
+              </label>
+              <button id="btnRemoveLogo" type="button" class="btn btn-danger" hidden>Remove Logo</button>
+            </div>
+            <div id="logoWarning" class="status-line warn" hidden role="alert"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ──────────────────────────────────────────────────────────
+         SCREEN 3: HISTORY & SAVED PRESETS
+         ────────────────────────────────────────────────────────── -->
+    <section id="screen-history" class="screen" hidden aria-labelledby="history-title">
+      <div class="page-header">
+        <div>
+          <h1 id="history-title" class="page-title">History &amp; Presets</h1>
+          <p class="page-desc">Stored locally in <span class="mono">qr_stand_studio_v1</span>.</p>
+        </div>
+        <div class="btn-group">
+          <button id="btnBackupJson" type="button" class="btn">Export Backup JSON</button>
+          <label class="btn" style="cursor: pointer;">
+            Restore JSON
+            <input id="restoreJsonInput" type="file" accept=".json" class="sr-only" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Saved Clients -->
+      <div class="section-block">
+        <div class="section-heading">
+          <span>Saved Clients</span>
+          <span id="presetCount" class="section-sub mono">0 presets</span>
+        </div>
+        <div id="savedClientsList"></div>
+      </div>
+
+      <!-- Generation History -->
+      <div class="section-block" style="border-bottom: none;">
+        <div class="section-heading">
+          <span>Generation History</span>
+          <span id="historyCount" class="section-sub mono">0 codes</span>
+        </div>
+        <div id="historyContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================
+       MOBILE BOTTOM NAVIGATION BAR (<768PX)
+       ============================================================ -->
+  <nav id="mobileNav" class="mobile-nav" role="tablist" aria-label="Mobile navigation">
+    <div id="mobileGlassIndicator" class="tab-glass-indicator" aria-hidden="true"></div>
+    <button type="button" role="tab" data-tab="inputs" aria-selected="true" class="nav-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke-linecap="round" /></svg>
+      <span>Inputs</span>
+    </button>
+    <button type="button" role="tab" data-tab="preview" aria-selected="false" class="nav-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM18 18h3v3h-3z" stroke-linecap="round" /></svg>
+      <span>Preview</span>
+    </button>
+    <button type="button" role="tab" data-tab="history" aria-selected="false" class="nav-btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" stroke-linecap="round" /></svg>
+      <span>History</span>
+    </button>
+  </nav>
+
+  <!-- ============================================================
+       POST-EXPORT PRINT & SCAN CHECKLIST SHEET
+       ============================================================ -->
+  <div id="printModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-sheet">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+        <h2 id="modalTitle" style="font-size: 16px; font-weight: 700;">Print &amp; Scan Checklist</h2>
+        <button id="btnCloseModal" type="button" class="btn btn-icon" aria-label="Close checklist">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+      <ul class="checklist-ul">
+        <li><strong class="qa-ok">&#10003;</strong><span>Test scan from <strong>30&ndash;40 cm</strong> on both Android and iOS before bulk printing.</span></li>
+        <li><strong class="qa-ok">&#10003;</strong><span>Error correction is set to <strong>ECC: H</strong> (safe for up to 18% center logo).</span></li>
+        <li><strong class="qa-ok">&#10003;</strong><span>Preserve the white quiet-zone padding on all 4 sides.</span></li>
+        <li><strong class="qa-ok">&#10003;</strong><span>Use matte or low-glare acrylic laminate under direct salon lighting.</span></li>
+      </ul>
+      <div class="utm-box">
+        <div class="utm-header"><span>Exported UTM URL</span></div>
+        <div id="modalUtmText" class="utm-value"></div>
+      </div>
+      <button id="btnModalDone" type="button" class="btn btn-primary" style="width: 100%;">Done</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ============================================================
+       APPLICATION SCRIPT
+       ============================================================ -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'qr_stand_studio_v1';
+
+      // Standardized 22-field input schema across 4 sections
+      const FIELD_DEFS = [
+        { section: 'Scene & Studio Environment', n: 1, key: 'SURFACE COLOR', label: 'Surface Color', type: 'text' },
+        { section: 'Scene & Studio Environment', n: 2, key: 'BACKGROUND COLOR', label: 'Background Color', type: 'text' },
+
+        { section: 'Business & Branding Details', n: 3, key: 'BUSINESS NAME', label: 'Business Name', type: 'text' },
+        { section: 'Business & Branding Details', n: 4, key: 'SUBURB/CITY', label: 'Suburb / City', type: 'text' },
+        { section: 'Business & Branding Details', n: 5, key: 'PRIMARY COLOR + #HEX', label: 'Primary Color + #HEX', type: 'color', defaultHex: '#C2185B' },
+        { section: 'Business & Branding Details', n: 6, key: 'SECONDARY COLOR + #HEX', label: 'Secondary Color + #HEX', type: 'color', defaultHex: '#141413' },
+        { section: 'Business & Branding Details', n: 7, key: 'ACCENT COLOR + #HEX', label: 'Accent Color + #HEX', type: 'color', defaultHex: '#B45309' },
+        { section: 'Business & Branding Details', n: 8, key: 'LOGO STYLE', label: 'Logo Style', type: 'text' },
+        { section: 'Business & Branding Details', n: 9, key: 'SUBURB', label: 'Suburb', type: 'text' },
+
+        { section: 'Website Hero, Location & Pricing', n: 10, key: 'MAIN VALUE PROPOSITION HEADLINE', label: 'Main Value Proposition Headline', type: 'text', full: true },
+        { section: 'Website Hero, Location & Pricing', n: 11, key: 'TARGET CLIENT / SERVICE VISUAL', label: 'Target Client / Service Visual', type: 'text', full: true },
+        { section: 'Website Hero, Location & Pricing', n: 12, key: 'STREET ADDRESS, SUBURB', label: 'Street Address, Suburb', type: 'text', full: true },
+        { section: 'Website Hero, Location & Pricing', n: 13, key: 'SERVICE 1', label: 'Service 1', type: 'text' },
+        { section: 'Website Hero, Location & Pricing', n: 14, key: 'PRICE (Service 1)', label: 'Price (Service 1)', type: 'mono' },
+        { section: 'Website Hero, Location & Pricing', n: 15, key: 'SERVICE 2', label: 'Service 2', type: 'text' },
+        { section: 'Website Hero, Location & Pricing', n: 16, key: 'PRICE (Service 2)', label: 'Price (Service 2)', type: 'mono' },
+        { section: 'Website Hero, Location & Pricing', n: 17, key: 'SERVICE 3', label: 'Service 3', type: 'text' },
+        { section: 'Website Hero, Location & Pricing', n: 18, key: 'PRICE (Service 3)', label: 'Price (Service 3)', type: 'mono' },
+
+        { section: 'Mobile View & QR Counter Stand', n: 19, key: 'LOCAL ACTION BANNER', label: 'Local Action Banner', type: 'text' },
+        { section: 'Mobile View & QR Counter Stand', n: 20, key: 'PRIMARY + SECONDARY COLOR', label: 'Primary + Secondary Color', type: 'text' },
+        { section: 'Mobile View & QR Counter Stand', n: 21, key: 'FLYER HEADLINE', label: 'Flyer Headline', type: 'text' },
+        { section: 'Mobile View & QR Counter Stand', n: 22, key: 'PHONE NUMBER', label: 'Phone Number', type: 'mono' },
+      ];
+
+      // Studio4 Honeydew template dataset
+      const STUDIO4_TEMPLATE = {
+        1: 'soft warm ivory',
+        2: 'light studio gray',
+        3: 'Studio4 Honeydew',
+        4: 'Honeydew, Roodepoort',
+        5: 'Vibrant Magenta (#D81B60)',
+        6: 'Charcoal Black (#1E1E1E)',
+        7: 'Champagne Gold (#D4AF37)',
+        8: 'modern bold sans-serif badge',
+        9: 'Honeydew',
+        10: 'Experience the Studio4 Hair & Nail Magic',
+        11: 'confident South African woman with fresh knotless braids and chrome nails in a sunlit salon',
+        12: '10 Deysel Rd, Honeydew, Roodepoort',
+        13: 'Knotless Box Braids',
+        14: 'R650',
+        15: 'Gelish Chrome Nails',
+        16: 'R320',
+        17: 'Wash & Silk Press',
+        18: 'R280',
+        19: 'Get Directions to Deysel Rd',
+        20: 'vibrant magenta and charcoal black',
+        21: 'LOVE YOUR NEW LOOK?',
+        22: '072 330 5162',
+      };
+
+      // Application state
+      let state = {
+        activeTab: 'inputs',
+        darkMode: false,
+        activeClientId: 'studio4_honeydew',
+        activeUtmUrl: '',
+        activeUtmContent: '',
+        logoDataUrl: '',
+        qrOfflineFallback: false,
+        clients: [
+          {
+            id: 'studio4_honeydew',
+            baseUrl: 'https://studio4honeydew.co.za',
+            medium: 'countertop',
+            updatedAt: new Date().toISOString(),
+            fields: { ...STUDIO4_TEMPLATE },
+            logoDataUrl: '',
+          },
+        ],
+        history: [],
+      };
+
+      let deleteConfirmId = null;
+      let toastTimer = null;
+
+      // ──────────────────────────────────────────────────────────
+      // UTILITIES
+      // ──────────────────────────────────────────────────────────
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2500);
+      }
+
+      function slugify(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'salon';
+      }
+
+      function isValidHex(str) {
+        return /^#[0-9a-fA-F]{6}$/.test(String(str || '').trim());
+      }
+
+      function splitColorField(raw, fallbackHex) {
+        const str = String(raw || '').trim();
+        const match = str.match(/#[0-9a-fA-F]{6}/);
+        const hex = match ? match[0].toUpperCase() : fallbackHex;
+        const label = str.replace(/\s*\(?\s*#[0-9a-fA-F]{6}\s*\)?\s*/g, '').trim();
+        return { label, hex };
+      }
+
+      function formatColorField(label, hex) {
+        const cleanLabel = String(label || '').trim();
+        const cleanHex = isValidHex(hex) ? hex.toUpperCase() : '';
+        if (cleanLabel && cleanHex) return `${cleanLabel} (${cleanHex})`;
+        return cleanLabel || cleanHex;
+      }
+
+      // WCAG contrast ratio calculation
+      function hexToLuminance(hex) {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        const toLinear = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+      }
+
+      function getContrastRatio(fgHex, bgHex) {
+        const l1 = hexToLuminance(fgHex);
+        const l2 = hexToLuminance(bgHex);
+        const lighter = Math.max(l1, l2);
+        const darker = Math.min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+      }
+
+      function buildUniqueUtm(baseUrl, businessName, suburb, medium) {
+        const now = new Date();
+        const yyyymmdd =
+          String(now.getFullYear()) +
+          String(now.getMonth() + 1).padStart(2, '0') +
+          String(now.getDate()).padStart(2, '0');
+        const shortId = Math.random().toString(36).substring(2, 6).padEnd(4, 'x');
+        const campaign = `${slugify(businessName)}_${slugify(suburb)}`;
+        const content = `${yyyymmdd}_${shortId}`;
+
+        let cleanBase = String(baseUrl || '').trim();
+        if (!/^https?:\/\//i.test(cleanBase)) cleanBase = 'https://' + cleanBase;
+
+        try {
+          const url = new URL(cleanBase);
+          url.searchParams.set('utm_source', 'qr_stand');
+          url.searchParams.set('utm_medium', medium || 'countertop');
+          url.searchParams.set('utm_campaign', campaign);
+          url.searchParams.set('utm_content', content);
+          return { fullUrl: url.toString(), campaign, content };
+        } catch (err) {
+          const sep = cleanBase.includes('?') ? '&' : '?';
+          return {
+            fullUrl: `${cleanBase}${sep}utm_source=qr_stand&utm_medium=${encodeURIComponent(medium || 'countertop')}&utm_campaign=${encodeURIComponent(campaign)}&utm_content=${encodeURIComponent(content)}`,
+            campaign,
+            content,
+          };
+        }
+      }
+
+      function csvEscape(val) {
+        const s = String(val == null ? '' : val);
+        return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 250);
+      }
+
+      function copyText(text, successMsg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast(successMsg || 'Copied to clipboard');
+        } catch (err) {
+          showToast('Copy failed. Select the text manually.');
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // PERSISTENCE (localStorage: qr_stand_studio_v1)
+      // ──────────────────────────────────────────────────────────
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.clients)) state.clients = parsed.clients;
+            if (Array.isArray(parsed.history)) state.history = parsed.history;
+            if (parsed.activeClientId) state.activeClientId = parsed.activeClientId;
+            if (typeof parsed.darkMode === 'boolean') state.darkMode = parsed.darkMode;
+          }
+        } catch (err) {
+          console.warn('localStorage load failed:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              activeClientId: state.activeClientId,
+              darkMode: state.darkMode,
+              clients: state.clients,
+              history: state.history.slice(0, 100),
+            })
+          );
+        } catch (err) {
+          showToast('Storage limit reached. Export a JSON backup.');
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // THEME & GLASS WATER TAB INDICATOR
+      // ──────────────────────────────────────────────────────────
+      function applyTheme() {
+        document.documentElement.classList.toggle('dark', state.darkMode);
+        const sun = document.getElementById('iconSun');
+        const moon = document.getElementById('iconMoon');
+        if (sun && moon) {
+          sun.hidden = !state.darkMode;
+          moon.hidden = state.darkMode;
+        }
+      }
+
+      function triggerSheen(el) {
+        if (!el) return;
+        el.classList.remove('is-sheening');
+        void el.offsetWidth;
+        el.classList.add('is-sheening');
+      }
+
+      function spawnRipple(container, clientX, clientY) {
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height, 44);
+        const ripple = document.createElement('span');
+        ripple.className = 'glass-ripple';
+        ripple.style.width = `${size}px`;
+        ripple.style.height = `${size}px`;
+        ripple.style.left = clientX != null ? `${clientX - rect.left}px` : `${rect.width / 2}px`;
+        ripple.style.top = clientY != null ? `${clientY - rect.top}px` : `${rect.height / 2}px`;
+        container.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 550);
+      }
+
+      function updateGlassIndicator(tab, withEffects, event) {
+        const pairs = [
+          { nav: document.getElementById('desktopNav'), indicator: document.getElementById('desktopGlassIndicator') },
+          { nav: document.getElementById('mobileNav'), indicator: document.getElementById('mobileGlassIndicator') },
+        ];
+        pairs.forEach(({ nav, indicator }) => {
+          if (!nav || !indicator || nav.offsetParent === null) return;
+          const btn = nav.querySelector(`.nav-btn[data-tab="${tab}"]`);
+          if (!btn) return;
+          indicator.style.left = `${btn.offsetLeft}px`;
+          indicator.style.top = `${btn.offsetTop}px`;
+          indicator.style.width = `${btn.offsetWidth}px`;
+          indicator.style.height = `${btn.offsetHeight}px`;
+
+          if (withEffects) {
+            triggerSheen(indicator);
+            const r = btn.getBoundingClientRect();
+            spawnRipple(
+              indicator,
+              event && event.clientX ? event.clientX : r.left + r.width / 2,
+              event && event.clientY ? event.clientY : r.top + r.height / 2
+            );
+          }
+        });
+      }
+
+      function switchTab(tab, event) {
+        state.activeTab = tab;
+        document.querySelectorAll('.screen').forEach((s) => {
+          s.hidden = s.id !== `screen-${tab}`;
+        });
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          btn.setAttribute('aria-selected', String(btn.dataset.tab === tab));
+        });
+
+        requestAnimationFrame(() => updateGlassIndicator(tab, Boolean(event), event));
+
+        if (tab === 'preview') renderPreview();
+        if (tab === 'history') renderHistory();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // 22-FIELD FORM (WITH LABEL + HEX + NATIVE COLOR PICKER)
+      // ──────────────────────────────────────────────────────────
+      function renderFormSections() {
+        const container = document.getElementById('formSectionsContainer');
+        if (!container) return;
+
+        const grouped = {};
+        FIELD_DEFS.forEach((f) => {
+          if (!grouped[f.section]) grouped[f.section] = [];
+          grouped[f.section].push(f);
+        });
+
+        container.innerHTML = Object.entries(grouped)
+          .map(([sectionName, fields]) => `
+            <div class="section-block">
+              <div class="section-heading">
+                <span>${sectionName}</span>
+                <span class="section-sub mono">Fields ${fields[0].n}&ndash;${fields[fields.length - 1].n}</span>
+              </div>
+              <div class="form-grid">
+                ${fields.map((f) => {
+                  if (f.type === 'color') {
+                    return `
+                      <div class="field field-full">
+                        <label for="field_${f.n}_label"><span class="field-num">${f.n}</span> ${f.label}</label>
+                        <div class="color-row">
+                          <input id="field_${f.n}_label" type="text" class="input" placeholder="Color name (e.g. Vibrant Magenta)" />
+                          <input id="field_${f.n}_hex" type="text" class="input mono" maxlength="7" placeholder="${f.defaultHex}" />
+                          <input id="field_${f.n}_picker" type="color" class="color-picker" value="${f.defaultHex}" aria-label="Pick ${f.label}" />
+                        </div>
+                        <span id="field_${f.n}_err" class="field-error" hidden>Enter a valid 6-digit hex code (e.g. #D81B60).</span>
+                      </div>
+                    `;
+                  }
+                  return `
+                    <div class="field ${f.full ? 'field-full' : ''}">
+                      <label for="field_${f.n}"><span class="field-num">${f.n}</span> ${f.label}</label>
+                      <input id="field_${f.n}" type="text" class="input ${f.type === 'mono' ? 'mono' : ''}" placeholder="[${f.key}]" />
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `)
+          .join('');
+
+        // Wire two-way sync for color hex inputs and native color pickers
+        FIELD_DEFS.filter((f) => f.type === 'color').forEach((f) => {
+          const hexEl = document.getElementById(`field_${f.n}_hex`);
+          const pickEl = document.getElementById(`field_${f.n}_picker`);
+          const errEl = document.getElementById(`field_${f.n}_err`);
+
+          if (pickEl && hexEl) {
+            pickEl.addEventListener('input', () => {
+              hexEl.value = pickEl.value.toUpperCase();
+              hexEl.classList.remove('is-invalid');
+              if (errEl) errEl.hidden = true;
+            });
+            hexEl.addEventListener('input', () => {
+              const val = hexEl.value.trim();
+              if (!val) {
+                hexEl.classList.remove('is-invalid');
+                if (errEl) errEl.hidden = true;
+                return;
+              }
+              if (isValidHex(val)) {
+                pickEl.value = val;
+                hexEl.classList.remove('is-invalid');
+                if (errEl) errEl.hidden = true;
+              } else {
+                hexEl.classList.add('is-invalid');
+                if (errEl) errEl.hidden = false;
+              }
+            });
+          }
+        });
+      }
+
+      function populateForm(fields, baseUrl, medium) {
+        FIELD_DEFS.forEach((f) => {
+          const rawVal = fields[f.n] != null ? String(fields[f.n]) : '';
+          if (f.type === 'color') {
+            const { label, hex } = splitColorField(rawVal, f.defaultHex);
+            const labelEl = document.getElementById(`field_${f.n}_label`);
+            const hexEl = document.getElementById(`field_${f.n}_hex`);
+            const pickEl = document.getElementById(`field_${f.n}_picker`);
+            const errEl = document.getElementById(`field_${f.n}_err`);
+            if (labelEl) labelEl.value = label;
+            if (hexEl) {
+              hexEl.value = rawVal ? hex : '';
+              hexEl.classList.remove('is-invalid');
+            }
+            if (pickEl && isValidHex(hex)) pickEl.value = hex;
+            if (errEl) errEl.hidden = true;
+          } else {
+            const el = document.getElementById(`field_${f.n}`);
+            if (el) el.value = rawVal;
+          }
+        });
+        const urlEl = document.getElementById('baseUrlInput');
+        if (urlEl && baseUrl !== undefined) urlEl.value = baseUrl;
+        const medEl = document.getElementById('utmMediumSelect');
+        if (medEl && medium) medEl.value = medium;
+      }
+
+      function readFormFields() {
+        const out = {};
+        FIELD_DEFS.forEach((f) => {
+          if (f.type === 'color') {
+            const label = document.getElementById(`field_${f.n}_label`)?.value || '';
+            const hex = document.getElementById(`field_${f.n}_hex`)?.value || '';
+            out[f.n] = formatColorField(label, hex);
+          } else {
+            out[f.n] = (document.getElementById(`field_${f.n}`)?.value || '').trim();
+          }
+        });
+        return out;
+      }
+
+      function validateFormBeforeMint() {
+        let valid = true;
+        const urlEl = document.getElementById('baseUrlInput');
+        const urlErr = document.getElementById('baseUrlError');
+        const rawUrl = (urlEl?.value || '').trim();
+
+        if (!rawUrl) {
+          valid = false;
+          if (urlEl) urlEl.classList.add('is-invalid');
+          if (urlErr) {
+            urlErr.textContent = 'Destination URL is required.';
+            urlErr.hidden = false;
+          }
+        } else {
+          if (urlEl) urlEl.classList.remove('is-invalid');
+          if (urlErr) urlErr.hidden = true;
+        }
+
+        FIELD_DEFS.filter((f) => f.type === 'color').forEach((f) => {
+          const hexEl = document.getElementById(`field_${f.n}_hex`);
+          const errEl = document.getElementById(`field_${f.n}_err`);
+          const val = (hexEl?.value || '').trim();
+          if (val && !isValidHex(val)) {
+            valid = false;
+            if (hexEl) hexEl.classList.add('is-invalid');
+            if (errEl) errEl.hidden = false;
+          }
+        });
+
+        return valid;
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // DUAL-FORMAT TSV / CSV IMPORTER
+      // ──────────────────────────────────────────────────────────
+      function splitCsvLine(line) {
+        const cols = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === ',' && !inQuotes) {
+            cols.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      }
+
+      function parseTableText(rawText) {
+        const lines = String(rawText || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const imported = {};
+
+        lines.forEach((line) => {
+          const cols = line.includes('\t') ? line.split('\t').map((c) => c.trim()) : splitCsvLine(line);
+          if (cols.length >= 2) {
+            const numCol = cols[1].match(/^(\d{1,2})$/) || cols[0].match(/^(\d{1,2})$/);
+            const rawVal = cols.length >= 3 ? cols[2] : cols[1];
+            const colonIdx = rawVal.indexOf(':');
+            const val = colonIdx !== -1 ? rawVal.slice(colonIdx + 1).trim() : rawVal.trim();
+            if (numCol) {
+              const n = parseInt(numCol[1], 10);
+              if (n >= 1 && n <= 22 && val) {
+                imported[n] = val;
+                return;
+              }
+            }
+          }
+          // Regex fallback for bracketed keys
+          const keyMatch = line.match(/\[([^\]]+)\]\s*:\s*(.+)$/);
+          if (keyMatch) {
+            const k = keyMatch[1].trim().toUpperCase();
+            const def = FIELD_DEFS.find((d) => d.key.toUpperCase() === k);
+            if (def) imported[def.n] = keyMatch[2].replace(/^"|"$/g, '').trim();
+          }
+        });
+        return imported;
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // PROFILE EXPORTS (CSV / JSON / TSV)
+      // ──────────────────────────────────────────────────────────
+      function exportProfileCsv(fields, name) {
+        const rows = ['Section,#,Prompt Field & Value'];
+        FIELD_DEFS.forEach((f) => {
+          rows.push(`${csvEscape(f.section)},${f.n},${csvEscape(`[${f.key}]: ${fields[f.n] || ''}`)}`);
+        });
+        const slug = slugify(name || fields[3] || 'salon');
+        downloadFile(`${slug}_profile.csv`, rows.join('\n'), 'text/csv;charset=utf-8;');
+        showToast(`Exported ${slug}_profile.csv`);
+      }
+
+      function exportProfileJson(fields, name) {
+        const slug = slugify(name || fields[3] || 'salon');
+        downloadFile(
+          `${slug}_profile.json`,
+          JSON.stringify({ businessName: fields[3] || name || 'Salon', exportedAt: new Date().toISOString(), fields }, null, 2),
+          'application/json'
+        );
+        showToast(`Exported ${slug}_profile.json`);
+      }
+
+      function copyProfileTsv(fields) {
+        const rows = ['Section\t#\tPrompt Field & Value'];
+        FIELD_DEFS.forEach((f) => {
+          rows.push(`${f.section}\t${f.n}\t[${f.key}]: ${fields[f.n] || ''}`);
+        });
+        copyText(rows.join('\n'), '22-field TSV copied to clipboard');
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // PRINT-SAFE QR ENGINE (ECC: H + OFFLINE FALLBACK)
+      // ──────────────────────────────────────────────────────────
+      function generateQrSvgString(text) {
+        state.qrOfflineFallback = false;
+        try {
+          if (typeof window.qrcode === 'function') {
+            const qr = window.qrcode(0, 'H');
+            qr.addData(text);
+            qr.make();
+            const count = qr.getModuleCount();
+            const cell = 10;
+            const size = count * cell;
+            let rects = '';
+            for (let r = 0; r < count; r++) {
+              for (let c = 0; c < count; c++) {
+                if (qr.isDark(r, c)) {
+                  rects += `<rect x="${c * cell}" y="${r * cell}" width="${cell}" height="${cell}" fill="#141413"/>`;
+                }
+              }
+            }
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="100%" height="100%" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#FFFFFF"/>${rects}</svg>`;
+          }
+        } catch (err) {
+          console.warn('qrcode-generator error:', err);
+        }
+
+        // Offline fallback notice SVG
+        state.qrOfflineFallback = true;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+          <rect width="200" height="200" fill="#F7F6F4" stroke="#B91C1C" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="100" y="92" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#B91C1C">QR Library Offline</text>
+          <text x="100" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#5A5854">Reconnect CDN to render</text>
+        </svg>`;
+      }
+
+      function showQrSkeletonBrief(callback) {
+        const skel = document.getElementById('qrSkeleton');
+        if (skel) skel.hidden = false;
+        setTimeout(() => {
+          if (skel) skel.hidden = true;
+          if (typeof callback === 'function') callback();
+        }, 220);
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // PREVIEW & QA RENDER
+      // ──────────────────────────────────────────────────────────
+      function renderPreview() {
+        const empty = document.getElementById('previewEmptyState');
+        const content = document.getElementById('previewContent');
+        if (!state.activeUtmUrl) {
+          if (empty) empty.hidden = false;
+          if (content) content.hidden = true;
+          return;
+        }
+        if (empty) empty.hidden = true;
+        if (content) content.hidden = false;
+
+        const fields = readFormFields();
+        const biz = fields[3] || 'Unnamed Salon';
+        const addr = fields[12] || fields[4] || '';
+        const primary = splitColorField(fields[5], '#C2185B').hex;
+        const flyer = fields[21] || 'LOVE YOUR NEW LOOK?';
+        const phone = fields[22] || '';
+        const banner = fields[19] || '';
+
+        document.getElementById('previewSubtitle').textContent = `${biz}${addr ? ' — ' + addr : ''}`;
+        document.getElementById('previewBusinessName').textContent = biz;
+        const hl = document.getElementById('previewFlyerHeadline');
+        hl.textContent = flyer;
+        hl.style.color = primary;
+        document.getElementById('previewPhone').textContent = phone;
+        document.getElementById('previewLocalBanner').textContent = banner;
+        document.getElementById('activeUtmUrlText').textContent = state.activeUtmUrl;
+
+        const svgWrap = document.getElementById('qrSvgWrap');
+        if (svgWrap) svgWrap.innerHTML = generateQrSvgString(state.activeUtmUrl);
+
+        // Quiet zone & glare
+        const qzOn = Boolean(document.getElementById('toggleQuietZone')?.checked);
+        const glareOn = Boolean(document.getElementById('toggleGlare')?.checked);
+        document.getElementById('quietZoneFrame')?.classList.toggle('no-guide', !qzOn);
+        const glareEl = document.getElementById('glareLayer');
+        if (glareEl) glareEl.hidden = !glareOn;
+
+        // Center logo (<=18%)
+        const logoWrap = document.getElementById('qrCenterLogo');
+        const logoImg = document.getElementById('qrCenterLogoImg');
+        const removeBtn = document.getElementById('btnRemoveLogo');
+        if (state.logoDataUrl) {
+          logoImg.src = state.logoDataUrl;
+          logoWrap.hidden = false;
+          removeBtn.hidden = false;
+        } else {
+          logoWrap.hidden = true;
+          removeBtn.hidden = true;
+        }
+
+        // QA Audit list with WCAG contrast ratio
+        const contrastRatio = getContrastRatio('#141413', '#FFFFFF');
+        const contrastPass = contrastRatio >= 7;
+        const filledCount = FIELD_DEFS.filter((f) => fields[f.n]).length;
+
+        const qaItems = [
+          {
+            label: 'QR engine',
+            val: state.qrOfflineFallback ? 'OFFLINE' : 'PASS',
+            cls: state.qrOfflineFallback ? 'qa-err' : 'qa-ok',
+          },
+          {
+            label: 'Error correction',
+            val: 'ECC: H',
+            cls: 'qa-ok',
+          },
+          {
+            label: 'WCAG contrast (FG/BG)',
+            val: `${contrastRatio.toFixed(1)}:1 (${contrastPass ? 'PASS' : 'WARN'})`,
+            cls: contrastPass ? 'qa-ok' : 'qa-warn',
+          },
+          {
+            label: 'Center logo cap',
+            val: state.logoDataUrl ? '<= 18% PASS' : 'None (0%)',
+            cls: 'qa-ok',
+          },
+          {
+            label: 'Quiet-zone guide',
+            val: qzOn ? 'ON' : 'HIDDEN',
+            cls: qzOn ? 'qa-ok' : 'qa-warn',
+          },
+          {
+            label: 'Acrylic glare check',
+            val: glareOn ? 'GLARE ON' : 'CLEAR',
+            cls: glareOn ? 'qa-warn' : 'qa-ok',
+          },
+          {
+            label: 'Input fields populated',
+            val: `${filledCount}/22`,
+            cls: filledCount === 22 ? 'qa-ok' : 'qa-warn',
+          },
+        ];
+
+        const qaList = document.getElementById('qaList');
+        if (qaList) {
+          qaList.innerHTML = qaItems
+            .map((item) => `
+              <div class="qa-row">
+                <span class="qa-label">${item.label}</span>
+                <span class="qa-val ${item.cls}">${item.val}</span>
+              </div>
+            `)
+            .join('');
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // HISTORY & SAVED PRESETS RENDER
+      // ──────────────────────────────────────────────────────────
+      function renderHistory() {
+        const listEl = document.getElementById('savedClientsList');
+        const countEl = document.getElementById('presetCount');
+        if (countEl) countEl.textContent = `${state.clients.length} preset${state.clients.length === 1 ? '' : 's'}`;
+
+        if (listEl) {
+          if (!state.clients.length) {
+            listEl.innerHTML = `
+              <div class="empty-state">
+                <p>No saved client presets yet.</p>
+                <button type="button" class="btn btn-primary" data-goto="inputs">Create First Preset</button>
+              </div>
+            `;
+          } else {
+            listEl.innerHTML = state.clients
+              .map((c) => {
+                const isActive = c.id === state.activeClientId;
+                const name = (c.fields && c.fields[3]) || 'Unnamed Salon';
+                const addr = (c.fields && (c.fields[12] || c.fields[4])) || 'No address';
+                const hex = splitColorField(c.fields && c.fields[5], '#C2185B').hex;
+                return `
+                  <div class="preset-row">
+                    <div class="preset-info">
+                      <span class="color-swatch" style="background-color: ${hex};"></span>
+                      <div>
+                        <div class="preset-name">
+                          <span>${name}</span>
+                          ${isActive ? '<span class="active-dot">(Active)</span>' : ''}
+                        </div>
+                        <div class="preset-meta">${addr} &middot; <span class="mono">${hex}</span></div>
+                      </div>
+                    </div>
+                    <div class="btn-group">
+                      <button type="button" class="btn" data-action="load" data-id="${c.id}">Load</button>
+                      <button type="button" class="btn" data-action="csv" data-id="${c.id}">CSV</button>
+                      <button type="button" class="btn" data-action="dup" data-id="${c.id}">Duplicate</button>
+                      <button type="button" class="btn btn-danger" data-action="del" data-id="${c.id}">${deleteConfirmId === c.id ? 'Confirm Delete' : 'Delete'}</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+
+            listEl.querySelectorAll('button[data-action]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = btn.dataset.id;
+                const action = btn.dataset.action;
+                const client = state.clients.find((c) => c.id === id);
+                if (!client) return;
+
+                if (action === 'load') {
+                  state.activeClientId = id;
+                  state.logoDataUrl = client.logoDataUrl || '';
+                  populateForm(client.fields || {}, client.baseUrl, client.medium);
+                  saveState();
+                  showToast(`Loaded ${client.fields[3] || 'preset'}`);
+                  switchTab('inputs');
+                } else if (action === 'csv') {
+                  exportProfileCsv(client.fields || {}, client.fields && client.fields[3]);
+                } else if (action === 'dup') {
+                  const copy = {
+                    ...client,
+                    id: `${client.id}_${Math.random().toString(36).slice(2, 5)}`,
+                    updatedAt: new Date().toISOString(),
+                    fields: { ...(client.fields || {}), 3: `${(client.fields && client.fields[3]) || 'Salon'} (Copy)` },
+                  };
+                  state.clients.unshift(copy);
+                  saveState();
+                  renderHistory();
+                  showToast('Preset duplicated');
+                } else if (action === 'del') {
+                  if (deleteConfirmId === id) {
+                    state.clients = state.clients.filter((c) => c.id !== id);
+                    if (state.activeClientId === id) {
+                      state.activeClientId = state.clients[0] ? state.clients[0].id : '';
+                    }
+                    deleteConfirmId = null;
+                    saveState();
+                    renderHistory();
+                    showToast('Preset deleted');
+                  } else {
+                    deleteConfirmId = id;
+                    renderHistory();
+                    setTimeout(() => {
+                      if (deleteConfirmId === id) {
+                        deleteConfirmId = null;
+                        renderHistory();
+                      }
+                    }, 3500);
+                  }
+                }
+              });
+            });
+          }
+        }
+
+        // Generation history table
+        const histCount = document.getElementById('historyCount');
+        if (histCount) histCount.textContent = `${state.history.length} code${state.history.length === 1 ? '' : 's'}`;
+
+        const histWrap = document.getElementById('historyContainer');
+        if (histWrap) {
+          if (!state.history.length) {
+            histWrap.innerHTML = `
+              <div class="empty-state">
+                <p>No QR codes minted yet. Every generation records its unique UTM ID here.</p>
+                <button type="button" class="btn btn-primary" data-goto="inputs">Mint First QR Code</button>
+              </div>
+            `;
+          } else {
+            histWrap.innerHTML = `
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th>Campaign</th>
+                      <th>Unique ID</th>
+                      <th>Medium</th>
+                      <th>Created</th>
+                      <th style="text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${state.history.map((h, idx) => `
+                      <tr>
+                        <td><strong>${h.businessName || 'Salon'}</strong></td>
+                        <td class="mono">${h.campaign || ''}</td>
+                        <td class="mono" style="color: var(--accent); font-weight: 600;">${h.content || ''}</td>
+                        <td>${h.medium || 'countertop'}</td>
+                        <td class="mono" style="color: var(--muted);">${h.createdAt ? new Date(h.createdAt).toLocaleDateString() : ''}</td>
+                        <td style="text-align: right; white-space: nowrap;">
+                          <div class="btn-group" style="justify-content: flex-end;">
+                            <button type="button" class="btn" data-reopen="${idx}">Re-open</button>
+                            <button type="button" class="btn" data-mint-from="${idx}">Mint New UTM</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `;
+
+            histWrap.querySelectorAll('button[data-reopen]').forEach((b) => {
+              b.addEventListener('click', () => {
+                const entry = state.history[parseInt(b.dataset.reopen, 10)];
+                if (!entry) return;
+                state.activeUtmUrl = entry.url;
+                state.activeUtmContent = entry.content;
+                switchTab('preview');
+              });
+            });
+
+            histWrap.querySelectorAll('button[data-mint-from]').forEach((b) => {
+              b.addEventListener('click', () => {
+                const entry = state.history[parseInt(b.dataset.mintFrom, 10)];
+                if (!entry) return;
+                const base = entry.baseUrl || document.getElementById('baseUrlInput')?.value || 'https://studio4honeydew.co.za';
+                const utm = buildUniqueUtm(base, entry.businessName, entry.suburb || entry.campaign, entry.medium);
+                state.activeUtmUrl = utm.fullUrl;
+                state.activeUtmContent = utm.content;
+                state.history.unshift({
+                  businessName: entry.businessName,
+                  suburb: entry.suburb || '',
+                  baseUrl: base,
+                  campaign: utm.campaign,
+                  content: utm.content,
+                  medium: entry.medium || 'countertop',
+                  url: utm.fullUrl,
+                  createdAt: new Date().toISOString(),
+                });
+                saveState();
+                showToast(`Minted new UTM: ${utm.content}`);
+                switchTab('preview');
+              });
+            });
+          }
+        }
+
+        // Wire empty-state goto buttons
+        document.querySelectorAll('[data-goto]').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+        });
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // EXPORTS & CHECKLIST MODAL
+      // ──────────────────────────────────────────────────────────
+      function openPrintModal() {
+        const modal = document.getElementById('printModal');
+        const txt = document.getElementById('modalUtmText');
+        if (txt) txt.textContent = state.activeUtmUrl;
+        if (modal) modal.hidden = false;
+      }
+
+      function closePrintModal() {
+        const modal = document.getElementById('printModal');
+        if (modal) modal.hidden = true;
+      }
+
+      function exportQrSvg() {
+        if (!state.activeUtmUrl) return;
+        const svg = generateQrSvgString(state.activeUtmUrl);
+        if (state.qrOfflineFallback) {
+          showToast('QR library is offline. Cannot export SVG.');
+          return;
+        }
+        const slug = slugify(document.getElementById('field_3')?.value || 'qr_stand');
+        downloadFile(`${slug}_${state.activeUtmContent || 'qr'}.svg`, svg, 'image/svg+xml;charset=utf-8');
+        openPrintModal();
+      }
+
+      function exportQrPng() {
+        if (!state.activeUtmUrl) return;
+        const svg = generateQrSvgString(state.activeUtmUrl);
+        if (state.qrOfflineFallback) {
+          showToast('QR library is offline. Cannot export PNG.');
+          return;
+        }
+        showQrSkeletonBrief(() => {
+          const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200;
+            canvas.height = 1200;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, 1200, 1200);
+            ctx.drawImage(img, 96, 96, 1008, 1008);
+            URL.revokeObjectURL(url);
+
+            const finish = () => {
+              canvas.toBlob((pngBlob) => {
+                if (!pngBlob) return;
+                const a = document.createElement('a');
+                const slug = slugify(document.getElementById('field_3')?.value || 'qr_stand');
+                a.href = URL.createObjectURL(pngBlob);
+                a.download = `${slug}_${state.activeUtmContent || 'qr'}_1200x1200.png`;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                  URL.revokeObjectURL(a.href);
+                  a.remove();
+                }, 250);
+                openPrintModal();
+              }, 'image/png');
+            };
+
+            if (state.logoDataUrl) {
+              const logo = new Image();
+              logo.onload = () => {
+                const s = 180; // 15% of 1200px (<= 18% cap)
+                const pos = (1200 - s) / 2;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(pos - 10, pos - 10, s + 20, s + 20);
+                ctx.drawImage(logo, pos, pos, s, s);
+                finish();
+              };
+              logo.onerror = finish;
+              logo.src = state.logoDataUrl;
+            } else {
+              finish();
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            showToast('PNG export failed. Try SVG export.');
+          };
+          img.src = url;
+        });
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // INIT & EVENTS
+      // ──────────────────────────────────────────────────────────
+      document.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        applyTheme();
+        renderFormSections();
+
+        const active = state.clients.find((c) => c.id === state.activeClientId) || state.clients[0];
+        if (active) {
+          populateForm(active.fields || STUDIO4_TEMPLATE, active.baseUrl || '', active.medium || 'countertop');
+          state.logoDataUrl = active.logoDataUrl || '';
+        } else {
+          populateForm(STUDIO4_TEMPLATE, 'https://studio4honeydew.co.za', 'countertop');
+        }
+
+        // Open on Inputs tab by default
+        switchTab('inputs', null);
+
+        // Navigation buttons
+        document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+          btn.addEventListener('click', (e) => switchTab(btn.dataset.tab, e));
+        });
+
+        window.addEventListener('resize', () => updateGlassIndicator(state.activeTab, false, null));
+
+        // Theme toggle with diagonal sheen and ripple
+        const themeBtn = document.getElementById('themeToggle');
+        if (themeBtn) {
+          themeBtn.addEventListener('click', (e) => {
+            state.darkMode = !state.darkMode;
+            applyTheme();
+            saveState();
+            triggerSheen(themeBtn);
+            spawnRipple(themeBtn, e.clientX, e.clientY);
+            updateGlassIndicator(state.activeTab, true, null);
+          });
+        }
+
+        // Empty-state goto buttons inside Preview
+        document.querySelectorAll('[data-goto]').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+        });
+
+        // Template & Clear
+        document.getElementById('btnLoadStudio4')?.addEventListener('click', () => {
+          populateForm(STUDIO4_TEMPLATE, 'https://studio4honeydew.co.za', 'countertop');
+          showToast('Loaded Studio4 Honeydew template');
+        });
+        document.getElementById('btnClearForm')?.addEventListener('click', () => {
+          populateForm({}, '', 'countertop');
+          showToast('Form cleared');
+        });
+
+        // Importer
+        document.getElementById('btnParseTable')?.addEventListener('click', () => {
+          const raw = document.getElementById('pasteTableInput')?.value || '';
+          const status = document.getElementById('importStatus');
+          if (!raw.trim()) {
+            status.className = 'status-line err';
+            status.textContent = 'Paste TSV or CSV rows before parsing.';
+            status.hidden = false;
+            return;
+          }
+          const parsed = parseTableText(raw);
+          const keys = Object.keys(parsed).map(Number);
+          if (!keys.length) {
+            status.className = 'status-line err';
+            status.textContent = 'Could not match any fields (1-22). Check the 3-column format: Section, #, [FIELD]: Value.';
+            status.hidden = false;
+            return;
+          }
+
+          const current = readFormFields();
+          keys.forEach((n) => { current[n] = parsed[n]; });
+          populateForm(current);
+
+          const missing = FIELD_DEFS.map((f) => f.n).filter((n) => !keys.includes(n));
+          if (missing.length === 0) {
+            status.className = 'status-line ok';
+            status.textContent = 'Imported 22/22 fields.';
+          } else {
+            status.className = 'status-line warn';
+            status.textContent = `Imported ${keys.length}/22 fields. Missing #${missing.join(', #')}.`;
+          }
+          status.hidden = false;
+        });
+
+        document.getElementById('csvFileInput')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            document.getElementById('pasteTableInput').value = String(reader.result || '');
+            document.getElementById('btnParseTable')?.click();
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('btnDownloadCsvTemplate')?.addEventListener('click', () => {
+          const rows = ['Section,#,Prompt Field & Value'];
+          FIELD_DEFS.forEach((f) => rows.push(`${csvEscape(f.section)},${f.n},${csvEscape(`[${f.key}]: `)}`));
+          downloadFile('qr_stand_22field_template.csv', rows.join('\n'), 'text/csv;charset=utf-8;');
+          showToast('Blank CSV template downloaded');
+        });
+
+        // Export Profile (22 fields)
+        document.getElementById('btnExportProfileCsv')?.addEventListener('click', () => {
+          const f = readFormFields();
+          exportProfileCsv(f, f[3]);
+        });
+        document.getElementById('btnExportProfileJson')?.addEventListener('click', () => {
+          const f = readFormFields();
+          exportProfileJson(f, f[3]);
+        });
+        document.getElementById('btnCopyProfileTsv')?.addEventListener('click', () => {
+          copyProfileTsv(readFormFields());
+        });
+
+        // Save Preset
+        document.getElementById('btnSavePreset')?.addEventListener('click', () => {
+          const fields = readFormFields();
+          const biz = fields[3] || 'Unnamed Salon';
+          const baseUrl = (document.getElementById('baseUrlInput')?.value || '').trim();
+          const medium = document.getElementById('utmMediumSelect')?.value || 'countertop';
+          const id = slugify(biz);
+          const existing = state.clients.find((c) => c.id === id);
+          if (existing) {
+            existing.fields = fields;
+            existing.baseUrl = baseUrl;
+            existing.medium = medium;
+            existing.logoDataUrl = state.logoDataUrl;
+            existing.updatedAt = new Date().toISOString();
+            state.activeClientId = existing.id;
+          } else {
+            state.clients.unshift({ id, baseUrl, medium, updatedAt: new Date().toISOString(), fields, logoDataUrl: state.logoDataUrl });
+            state.activeClientId = id;
+          }
+          saveState();
+          showToast(`Saved preset: ${biz}`);
+        });
+
+        // Mint Unique UTM & Generate QR
+        const mintAndGenerate = () => {
+          if (!validateFormBeforeMint()) {
+            showToast('Fix highlighted fields before generating.');
+            return;
+          }
+          const fields = readFormFields();
+          const biz = fields[3] || 'Salon';
+          const sub = fields[9] || fields[4] || '';
+          const baseUrl = document.getElementById('baseUrlInput')?.value.trim();
+          const medium = document.getElementById('utmMediumSelect')?.value || 'countertop';
+
+          const utm = buildUniqueUtm(baseUrl, biz, sub, medium);
+          state.activeUtmUrl = utm.fullUrl;
+          state.activeUtmContent = utm.content;
+          state.history.unshift({
+            businessName: biz,
+            suburb: sub,
+            baseUrl,
+            campaign: utm.campaign,
+            content: utm.content,
+            medium,
+            url: utm.fullUrl,
+            createdAt: new Date().toISOString(),
+          });
+          saveState();
+          switchTab('preview');
+          showQrSkeletonBrief(() => showToast(`Minted UTM: ${utm.content}`));
+        };
+
+        document.getElementById('btnGenerateQr')?.addEventListener('click', mintAndGenerate);
+        document.getElementById('btnMintAnother')?.addEventListener('click', mintAndGenerate);
+
+        // Preview controls
+        document.getElementById('toggleQuietZone')?.addEventListener('change', renderPreview);
+        document.getElementById('toggleGlare')?.addEventListener('change', renderPreview);
+        document.getElementById('btnCopyUtmUrl')?.addEventListener('click', () => {
+          if (state.activeUtmUrl) copyText(state.activeUtmUrl, 'UTM URL copied');
+        });
+
+        // Center Logo Upload (warn >200KB)
+        document.getElementById('logoFileInput')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const warn = document.getElementById('logoWarning');
+          if (file.size > 200 * 1024) {
+            warn.textContent = `File is ${Math.round(file.size / 1024)} KB. Images over 200 KB may exceed browser localStorage limits.`;
+            warn.hidden = false;
+          } else {
+            warn.hidden = true;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.logoDataUrl = String(reader.result || '');
+            renderPreview();
+            showToast('Logo added (capped at 18%)');
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById('btnRemoveLogo')?.addEventListener('click', () => {
+          state.logoDataUrl = '';
+          document.getElementById('logoWarning').hidden = true;
+          renderPreview();
+        });
+
+        // Export & Modal
+        document.getElementById('btnExportSvg')?.addEventListener('click', exportQrSvg);
+        document.getElementById('btnExportPng')?.addEventListener('click', exportQrPng);
+        document.getElementById('btnCloseModal')?.addEventListener('click', closePrintModal);
+        document.getElementById('btnModalDone')?.addEventListener('click', closePrintModal);
+
+        // Backup & Restore JSON
+        document.getElementById('btnBackupJson')?.addEventListener('click', () => {
+          downloadFile('qr_stand_studio_backup.json', JSON.stringify(state, null, 2), 'application/json');
+          showToast('Backup JSON exported');
+        });
+
+        document.getElementById('restoreJsonInput')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(String(reader.result || '{}'));
+              if (Array.isArray(data.clients)) {
+                state.clients = data.clients;
+                state.history = Array.isArray(data.history) ? data.history : [];
+                state.activeClientId = data.activeClientId || (data.clients[0] ? data.clients[0].id : '');
+                saveState();
+                renderHistory();
+                showToast('Backup restored');
+              } else {
+                showToast('Invalid backup JSON format');
+              }
+            } catch (err) {
+              showToast('Could not parse JSON file');
+            }
+          };
+          reader.readAsText(file);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
